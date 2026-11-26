@@ -1,65 +1,49 @@
-# RadarCoches
+﻿# RadarCoches
 
-**Actualización 16/11/2026, reparación de arranque:** la integración distribuida
-real ya ha superado las revisiones 10 → 12 → 12 → 12, historial, reenvíos y replay,
-con dlt, Kafka, DuckDB y lectura de Parquet. También ha superado el volumen:
-1.050 anuncios únicos y 20 cambios de precio. El estado anterior de bloqueo
-de dependencias que aparece más abajo es histórico. Causa y evidencias:
-[INFORME_REPARACION_KAFKA.md](INFORME_REPARACION_KAFKA.md).
+Aplicación local para registrar anuncios de coches, comparar precios y calcular costes de compraventa. Incluye una práctica de ingesta con dos fuentes de anuncios sintéticos y su propio almacenamiento.
 
-Aplicación web personal para analizar compraventa de vehículos con evidencias, persistencia local y cálculo financiero independiente de IA. Reconstruida en Windows el 16/11/2026. Referencia Cádiz; admite cualquier provincia mediante entrada libre.
+## 1. Arrancar
 
-**Estado a 19/11/2026:** el laboratorio incluye prácticas SQLite aisladas con anuncios e historial, y un visor de informes de la integración distribuida con sus archivos DuckDB y Parquet. Consulta el [informe técnico de la auditoría](INFORME_TECNICO_AUDITORIA.md) para ver las pruebas recientes.
+Abre esta carpeta y haz doble clic en `iniciar_radarcoches.bat`. La web se abre en **http://127.0.0.1:8765**.
 
-## Arranque en este equipo
+Si falta el entorno Python, consulta la [instalación en Windows](docs/INSTALACION_WINDOWS.md). Para detener el servidor, ejecuta `detener_radarcoches.ps1`.
 
-Para presentar el trabajo, abre **Laboratorio de datos**, pulsa **Nueva práctica limpia** y sigue los pasos de la [guía para el profesor](GUIA_PRESENTACION_PROFESOR.md).
+## 2. Hacer la práctica de ingesta
 
-Doble clic en `iniciar_radarcoches.bat`, o desde PowerShell:
+En la web, entra en **Laboratorio de datos → Nueva práctica limpia** y sigue la [guía de presentación](docs/GUIA_PRESENTACION_PROFESOR.md). El ejercicio empieza con 10 anuncios, añade 2, registra 2 cambios de precio y conserva 12 anuncios tras repetir la ingesta.
+
+Desde PowerShell, en la raíz del proyecto:
 
 ```powershell
-cd "C:\ruta\RadarCoches"
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\iniciar_radarcoches.ps1
+.\iniciar_ingesta.ps1
+.\iniciar_ingesta.ps1 -Volumen
 ```
 
-Web: **http://127.0.0.1:8765**. Solo localhost, sin registro, Docker ni claves. `ExecutionPolicy Bypass` afecta a ese proceso; no cambia la política global. Parada: `detener_radarcoches.ps1`. El servidor conserva los datos entre reinicios.
+Estos comandos ejecutan el ejercicio local con SQLite. Para seguir el [ejemplo del profesor](https://github.com/IES-Rafael-Alberti/bda-ejemplo-ingesta-26-27), la guía separa la [carga batch con dlt](docs/GUIA_PRESENTACION_PROFESOR.md#carga-batch-con-dlt) del recorrido con Kafka. Ambos exportan a Parquet. Si tienes GNU Make en Windows, `make ayuda` muestra los mismos pasos como objetivos.
 
-## Módulos implementados
+## 3. Analizar la ingesta con Spark
 
-| Pantalla | Uso local |
-|---|---|
-| Inicio | Contadores reales, fuentes no conectadas, IA desactivada |
-| Radar | Alta/edición manual, CSV/JSON, filtros, favoritos, notas, historial y clasificación prudente |
-| Tasador | Catálogo editable, entrada libre, comparables fechados, selección, ajuste de km solo con evidencia, escenarios y oferta configurable |
-| Rentabilidad | Costes desglosados, impuesto manual/proporcional, base fiscal mínima y precio máximo inverso con Decimal |
-| Taller y piezas | Extracción de daños declarados, edición, presupuestos y alternativas; confirmación y compatibilidad explícitas |
-| Mis operaciones | Etapas, ofertas, inspecciones, gastos previstos/reales, compras/ventas e historial persistente |
-| Laboratorio | Prácticas SQLite con respuestas de las APIs, anuncios, diferencias de precio y replay. Visor de informes, DuckDB y Parquet de la prueba con Kafka |
-| Configuración | IA opcional Ollama local, contadores, exportaciones y copias/restauración |
+Con Docker Desktop abierto, ejecuta `./iniciar_spark.ps1` desde PowerShell.
+Prepara 12 anuncios sintéticos en Parquet y arranca JupyterLab. Consulta la
+[práctica de Spark](docs/PRACTICA_SPARK.md) para usar `spark-submit`, observar
+el DAG en Spark UI y repetir el ejercicio en Databricks.
 
-No se añaden coches ficticios al Radar. La aplicación comienza sin anuncios. Los precios desconocidos permanecen vacíos; una URL importada no implica verificación remota. Tres comparables comprobados y suficientemente similares son el mínimo para calcular un rango, sin garantía de venta. Una estimación nunca constituye beneficio realizado.
-
-## Pruebas y actividad académica
+## 4. Comprobar el proyecto
 
 ```powershell
 .\probar_proyecto.ps1
-.\.venv\Scripts\python.exe scripts/browser_test.py
-.\demo_ingesta.ps1
-.\demo_ingesta.ps1 -Volumen
 ```
 
-Las pruebas escriben datos temporales separados. La demo académica local produce 10 → 12 → 12 → 12 y el ejercicio de volumen espera 1.050 únicos con 20 actualizaciones. La integración con dlt y Kafka se ejecuta por separado y genera su propio informe. Sigue los pasos de la [guía para el profesor](GUIA_PRESENTACION_PROFESOR.md).
+El comando ejecuta las pruebas locales, comprueba dependencias y compilación, y guarda los resultados en `docs/evidencias/`.
 
-## Dependencias
+## Dónde está cada cosa
 
-Python 3.12, FastAPI, Uvicorn, httpx y python-dotenv. Instalados en `.venv`, sin cambios globales. Versiones principales en `requirements.txt`; entorno completo probado en `requirements-lock.txt`. Node no necesario. Para una instalación nueva: [INSTALACION_WINDOWS.md](INSTALACION_WINDOWS.md).
+| Carpeta | Contenido |
+|---|---|
+| `actividad_ingesta/` | Fuentes sintéticas, extracción incremental y almacenamiento de la práctica. |
+| `backend/` y `frontend/` | API y web de RadarCoches. |
+| `tests/` y `scripts/` | Pruebas, instalación y utilidades. |
+| `ejemplos/` | Plantillas CSV y JSON para importar anuncios. |
+| `docs/` | [Manual de usuario](docs/MANUAL_USUARIO.md), [arquitectura](docs/ARQUITECTURA.md), [auditoría técnica](docs/INFORME_TECNICO_AUDITORIA.md) y evidencias. Los informes de fases anteriores están en `docs/historico/`. |
 
-Para pytest y las pruebas de navegador usa `requirements-dev.txt`. Los requisitos de la integración distribuida se detallan en `actividad_ingesta/requirements-bigdata.txt`.
-
-## Archivos y privacidad
-
-`backend/`: configuración, esquemas, repositorio, seguridad, proveedores, cálculo, valoración, taller, operaciones, IA y rutas. `frontend/`: HTML/CSS/JS sin CDN. `actividad_ingesta/`: prototipo recuperado y pipeline nuevo. `tests/`: pruebas locales. `scripts/`: utilidades y navegador. `docs/evidencias/`: salidas y capturas. `data/radar.sqlite`: datos personales; `data/laboratorio/`: datos sintéticos. `backups/`: copias personales.
-
-No publiques `data/`, `backups/`, `.env` ni claves. El `.gitignore` los excluye. No se ha creado ni publicado repositorio remoto, comprado servicios ni enviado anuncios a terceros. Ollama solo admite `127.0.0.1:11434`, está desactivado y no descarga modelos.
-
-Consulta [MANUAL_USUARIO.md](MANUAL_USUARIO.md), [ARQUITECTURA.md](ARQUITECTURA.md), [FUENTES_DE_DATOS.md](FUENTES_DE_DATOS.md) y [docs/AUDITORIA.md](docs/AUDITORIA.md).
+`data/` y `backups/` pueden contener datos personales. El laboratorio usa bases de datos separadas para sus anuncios sintéticos.

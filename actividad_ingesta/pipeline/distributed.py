@@ -7,6 +7,7 @@ import json
 import hashlib
 import os
 from pathlib import Path
+from time import sleep
 from urllib.parse import urlsplit
 
 import httpx
@@ -42,13 +43,21 @@ def topic_for(root):
     return f"{TOPIC}.{consumer_group(root).rsplit('-', 1)[-1]}"
 
 
-def require_dependencies():
+def require_batch_dependencies():
     try:
         import dlt
         import duckdb
+    except ImportError as exc:
+        raise RuntimeError("Instale actividad_ingesta/requirements-bigdata.txt en .venv para usar dlt y DuckDB") from exc
+    return dlt, duckdb
+
+
+def require_dependencies():
+    dlt, duckdb = require_batch_dependencies()
+    try:
         import kafka
     except ImportError as exc:
-        raise RuntimeError("Instale requirements-bigdata.txt en .venv; no se ha ejecutado dlt/Kafka/DuckDB") from exc
+        raise RuntimeError("Instale actividad_ingesta/requirements-bigdata.txt en .venv para usar Kafka") from exc
     return dlt, duckdb, kafka
 
 
@@ -67,7 +76,7 @@ def approved_api(url):
 def dlt_extract(root, urls):
     # Mantener también la configuración de dlt en el espacio de esta ejecución.
     # Su contexto predeterminado prueba escritura en ~ incluso con pipelines_dir.
-    require_dependencies()
+    require_batch_dependencies()
     from dlt.common.configuration.container import Container
     from dlt.common.configuration.specs.pluggable_run_context import PluggableRunContext
     from dlt.common.configuration.specs.runtime_configuration import RuntimeConfiguration
@@ -91,7 +100,7 @@ def dlt_extract(root, urls):
 
 
 def _dlt_extract(root, urls):
-    dlt, duckdb, _ = require_dependencies()
+    dlt, duckdb = require_batch_dependencies()
     root = Path(root).resolve()
     store = Storage(root)
     landing = root / "landing.duckdb"
@@ -135,6 +144,25 @@ def _dlt_extract(root, urls):
         store.enqueue(events, source, max((r["seq"] for r in events), default=store.cursor(source)))
         total += len(events)
     return dict(landing_events_relayed=total, extraction="dlt", landing=str(landing))
+
+
+def run_batch(root, urls):
+    require_batch_dependencies()
+    from dlt.pipeline.exceptions import PipelineStepFailed
+
+    for attempt in range(3):
+        try:
+            extraction = dlt_extract(root, urls)
+            break
+        except PipelineStepFailed as error:
+            cause = error.__cause__
+            if not isinstance(cause, PermissionError) or getattr(cause, "winerror", None) not in (5, 32) or attempt == 2:
+                raise
+            sleep(0.5 * (attempt + 1))
+    store = Storage(root)
+    store.drain()
+    return dict(mode="batch_dlt", kafka_executed=False, extraction=extraction,
+                counts=store.summary()["counts"], analytics=export_analytics(root))
 
 
 def publish(root, bootstrap="127.0.0.1:9092"):

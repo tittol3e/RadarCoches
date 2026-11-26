@@ -40,6 +40,13 @@ def test_practice_stages_use_actual_sources_and_preserve_other_runs(tmp_path):
         changes = [row for row in updated["history"] if row["kind"] == "updated"]
         assert len(changes) == 2
         assert all(row["old_price"] - row["new_price"] == 10_000 for row in changes)
+        initial_by_id = {row["id"]: row for row in consumed["records"]}
+        for row in updated["records"]:
+            if row["version_evento"] == 2:
+                initial = initial_by_id[row["id"]]
+                assert (row["marca"], row["modelo"], row["kilometros"]) == (
+                    initial["marca"], initial["modelo"], initial["kilometros"]
+                )
         replayed = client.post(practice + "/revision/3", json={}).json()
         assert replayed["records"] == updated["records"]
         assert replayed["history"] == updated["history"]
@@ -50,6 +57,13 @@ def test_practice_stages_use_actual_sources_and_preserve_other_runs(tmp_path):
 
         second_id = client.post(base, json={}).json()["id"]
         assert client.get(f"{base}/{second_id}").json()["counts"]["ads"] == 0
+        second_read = client.post(f"{base}/{second_id}/stage/read", json={})
+        assert second_read.json()["counts"]["source_changes"] == 10
+        first_ads = client.get(practice + "/sources/demo_a").json()["/ads"]["body"]["items"]
+        second_ads = client.get(f"{base}/{second_id}/sources/demo_a").json()["/ads"]["body"]["items"]
+        assert {row["modelo"] for row in first_ads} != {row["modelo"] for row in second_ads} or [
+            row["precio_centimos"] for row in first_ads
+        ] != [row["precio_centimos"] for row in second_ads]
         assert {row["id"] for row in client.get(base).json()} == {first_id, second_id}
         report = client.get(practice + "/report")
         assert report.json() == replayed

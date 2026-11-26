@@ -38,7 +38,7 @@ def create_demo_router(data_dir, evidence_dir):
     @router.post("/practices")
     def new_practice():
         run_id = uuid4().hex
-        Lab(practice_root / run_id)
+        Lab(practice_root / run_id, practice_seed=int(run_id, 16))
         return {"id": run_id}
 
     @router.get("/practices")

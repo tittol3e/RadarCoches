@@ -15,9 +15,12 @@ from .storage import Storage
 class Lab:
     _lock = threading.RLock()
 
-    def __init__(self, root):
+    def __init__(self, root, *, practice_seed: int | None = None):
         self.root = Path(root).resolve()
         self.store = Storage(self.root)
+        if practice_seed is not None:
+            with self.store.db() as db:
+                db.execute("INSERT OR IGNORE INTO metadata VALUES ('practice_seed', ?)", (str(practice_seed),))
 
     def run(self, page_size=100, stop_after=None, stage="revision", revision=None, verify=False):
         from fastapi.testclient import TestClient
@@ -143,19 +146,21 @@ class Lab:
         with self._lock:
             with self.store.db() as db:
                 old = db.execute("SELECT value FROM metadata WHERE key='revision'").fetchone()
+                seed_row = db.execute("SELECT value FROM metadata WHERE key='practice_seed'").fetchone()
                 previous = int(old[0]) if old else -1
+            seed = int(seed_row[0]) if seed_row else 42
             if revision > previous + 1:
                 raise ValueError("Ejecute primero las revisiones anteriores")
             if revision == 0 and previous < 0:
                 for source in ("demo_a", "demo_b"):
                     for n in range(1, 6):
-                        self.store.put_source(generate(source, n))
+                        self.store.put_source(generate(source, n, seed, varied=seed_row is not None))
             elif revision == 1 and previous < 1:
                 for source in ("demo_a", "demo_b"):
-                    self.store.put_source(generate(source, 6))
+                    self.store.put_source(generate(source, 6, seed, varied=seed_row is not None))
             elif revision == 2 and previous < 2:
                 for source in ("demo_a", "demo_b"):
-                    ad = generate(source, 1)
+                    ad = generate(source, 1, seed, varied=seed_row is not None)
                     ad.update(precio_centimos=ad["precio_centimos"] - 10000, version_evento=2,
                               actualizado=(BASE_TIME + timedelta(days=1)).isoformat())
                     self.store.put_source(ad)

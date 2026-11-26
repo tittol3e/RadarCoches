@@ -8,7 +8,7 @@ from .lab import Lab
 
 def main():
     parser = argparse.ArgumentParser(description="DEMO / DATOS SINTÉTICOS — ingesta RadarCoches")
-    parser.add_argument("command", choices=("demo", "revision", "simulate", "volume", "status", "extract-dlt", "publish", "consume", "export", "query"))
+    parser.add_argument("command", choices=("demo", "revision", "simulate", "volume", "status", "batch", "extract-dlt", "publish", "consume", "export", "query"))
     parser.add_argument("--root", type=Path, default=Path("data/laboratorio"))
     parser.add_argument("--revision", type=int, choices=range(4), default=0)
     parser.add_argument("--api-a", default="http://127.0.0.1:8771")
@@ -37,9 +37,12 @@ def main():
     elif args.command == "status":
         output = lab.summary()
     else:
-        from .distributed import consume, dlt_extract, export_analytics, publish, query_analytics
-        if args.command == "extract-dlt":
-            output = dlt_extract(args.root, {"demo_a": args.api_a, "demo_b": args.api_b})
+        from .distributed import consume, dlt_extract, export_analytics, publish, query_analytics, run_batch
+        urls = {"demo_a": args.api_a, "demo_b": args.api_b}
+        if args.command == "batch":
+            output = run_batch(args.root, urls)
+        elif args.command == "extract-dlt":
+            output = dlt_extract(args.root, urls)
         elif args.command == "publish":
             output = publish(args.root, args.bootstrap)
         elif args.command == "consume":

@@ -10,6 +10,7 @@ __pycache__/
 *.key
 data/
 backups/
+/juevesradarcoches.zip
 *.sqlite*
 *.duckdb*
 *.parquet
