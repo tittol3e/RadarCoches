@@ -2,6 +2,12 @@
 
 Aplicación local para registrar anuncios de coches, comparar precios y calcular costes de compraventa. Incluye una práctica de ingesta con dos fuentes de anuncios sintéticos y su propio almacenamiento.
 
+## JuanCAR e ingesta de anuncios · Big Data Aplicado
+
+[Diagrama de la ingesta](docs/DIAGRAMA_INGESTA.md) · [Cómo funciona JuanCAR y qué muestran las pruebas](docs/JUANCAR_INGESTA.md)
+
+¿Por qué hay 14 eventos si solo hay 12 coches? El ejemplo del Peugeot 308 muestra cómo se conserva una bajada de precio sin duplicar la ficha. La documentación distingue la ingesta disponible en este repositorio de la ampliación local con Airflow y JuanCAR.
+
 ## 1. Arrancar
 
 Abre esta carpeta y haz doble clic en `iniciar_radarcoches.bat`. La web se abre en **http://127.0.0.1:8765**.
